@@ -848,7 +848,7 @@ class PrimitiveMapOracleTest
             final int delta = s.value2() % 3 - 1;
             final int seed = s.seed();
 
-            switch (s.code() % 12)
+            switch (s.code() % 13)
             {
                 case 0:
                 case 1:
@@ -905,6 +905,9 @@ class PrimitiveMapOracleTest
                         ref -> ref.isEmpty() ? m + " " + m :
                             Collections.min(ref.values()) + " " + Collections.max(ref.values())));
                     break;
+                case 11:
+                    ops.add(op("compact()", map -> Oracle.compact(map), ref -> null));
+                    break;
                 default:
                     ops.add(op(
                         "forEach",
@@ -943,6 +946,7 @@ class PrimitiveMapOracleTest
     }
 
     @Property(tries = 1000)
+    @SuppressWarnings("MethodLength")
     void object2IntCounterMap(
         @ForAll("configs") final Config config,
         @ForAll("missingInts") final int initialValue,
@@ -962,7 +966,7 @@ class PrimitiveMapOracleTest
             final int delta = s.value2() % 3 - 1;
             final int seed = s.seed();
 
-            switch (s.code() % 10)
+            switch (s.code() % 11)
             {
                 case 0:
                 case 1:
@@ -1010,6 +1014,9 @@ class PrimitiveMapOracleTest
                         map -> map.minValue() + " " + map.maxValue(),
                         ref -> ref.isEmpty() ? m + " " + m :
                             Collections.min(ref.values()) + " " + Collections.max(ref.values())));
+                    break;
+                case 9:
+                    ops.add(op("compact()", map -> Oracle.compact(map), ref -> null));
                     break;
                 default:
                     ops.add(op(

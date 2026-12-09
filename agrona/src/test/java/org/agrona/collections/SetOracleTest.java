@@ -48,8 +48,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SetOracleTest
 {
-    static final int GENERIC_OP_COUNT = 18;
-    static final int OP_COUNT = 30;
+    static final int GENERIC_OP_COUNT = 20;
+    static final int OP_COUNT = 32;
 
     record SetConfig(int initialCapacity, float loadFactor, boolean avoidAllocation)
     {
@@ -94,7 +94,7 @@ class SetOracleTest
             final IntHashSet other = new IntHashSet();
             other.add(x);
             other.add(y);
-            switch (s.code() % 12)
+            switch (s.code() % 11)
             {
                 case 0:
                     return op("add(int " + x + ")", set -> ((IntHashSet)set).add(x), set -> set.add(x));
@@ -170,7 +170,7 @@ class SetOracleTest
                             return Arrays.asList(multiset(visited), nextThrows(it));
                         },
                         set -> MapOracleTest.iterateRemoving(set.iterator(), seed));
-                case 10:
+                default:
                     return op(
                         "copy() into same capacity then compare",
                         set ->
@@ -187,12 +187,6 @@ class SetOracleTest
                                 new HashSet<>(copy).equals(source);
                         },
                         set -> true);
-                default:
-                    return op("compact()", set ->
-                    {
-                        ((IntHashSet)set).compact();
-                        return null;
-                    }, set -> null);
             }
         });
     }
@@ -243,7 +237,7 @@ class SetOracleTest
             final ObjectHashSet<BadHashKey> other = new ObjectHashSet<>();
             other.add(x);
             other.add(elements.get(s.value() % elements.size()));
-            switch (s.code() % 5)
+            switch (s.code() % 4)
             {
                 case 0:
                     return op(
@@ -270,12 +264,6 @@ class SetOracleTest
                             difference.removeAll(other);
                             return difference.isEmpty() ? null : difference;
                         });
-                case 3:
-                    return op("compact()", set ->
-                    {
-                        ((ObjectHashSet<BadHashKey>)set).compact();
-                        return null;
-                    }, set -> null);
                 default:
                     return op(
                         "copy() into same capacity then compare",
@@ -388,6 +376,20 @@ class SetOracleTest
                     set.forEach(visited::add);
                     return multiset(visited);
                 });
+            case 17:
+            {
+                final List<T> many = new ArrayList<>();
+                for (final T e : elements)
+                {
+                    if (!select(e, seed, 4))
+                    {
+                        many.add(e);
+                    }
+                }
+                return op("addAll(" + many + ")", set -> set.addAll(many));
+            }
+            case 18:
+                return op("compact()", set -> Oracle.compact(set), set -> null);
             default:
                 return op("removeAll(large HashSet)", set ->
                 {

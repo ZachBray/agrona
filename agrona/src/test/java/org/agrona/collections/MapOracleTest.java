@@ -31,7 +31,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -252,7 +254,7 @@ class MapOracleTest
     {
     }
 
-    static final int OP_COUNT = 40;
+    static final int OP_COUNT = 42;
 
     @Provide
     Arbitrary<List<OpSeed>> intOpSeeds()
@@ -446,6 +448,24 @@ class MapOracleTest
                     }
                     return null;
                 });
+            case 39:
+                return op("compact()", m -> Oracle.compact(m), m -> null);
+            case 40:
+            {
+                final Map<K, V> many = new HashMap<>();
+                for (final K key : keys)
+                {
+                    if (!select(key, seed, 4))
+                    {
+                        many.put(key, null == v ? v2 : v);
+                    }
+                }
+                return op("putAll(" + many + ")", m ->
+                {
+                    m.putAll(many);
+                    return null;
+                });
+            }
             default:
                 return op(
                     "keySet().contains(" + k + ")",
@@ -529,6 +549,61 @@ class MapOracleTest
         Oracle.run(sut, new HashMap<>(), ops, (actual, expected) -> checkMapInvariants(actual, expected, keys, values));
     }
 
+    /**
+     * Maps of the same size which differ from the expected map in one way, to check equals returns false when it
+     * should, plus a map with keys of a different type which cannot be looked up with the expected keys.
+     *
+     * @param expected map.
+     * @param keys     domain.
+     * @param values   domain.
+     * @param <K>      key type.
+     * @param <V>      value type.
+     * @return maps to compare against.
+     */
+    static <K, V> List<Map<Object, Object>> nearMisses(
+        final Map<K, V> expected, final List<K> keys, final List<V> values)
+    {
+        final List<Map<Object, Object>> others = new ArrayList<>();
+        K absentKey = null;
+        for (final K key : keys)
+        {
+            if (!expected.containsKey(key))
+            {
+                absentKey = key;
+                break;
+            }
+        }
+
+        for (final Map.Entry<K, V> e : expected.entrySet())
+        {
+            if (null != absentKey)
+            {
+                final Map<Object, Object> movedKey = new HashMap<>(expected);
+                movedKey.remove(e.getKey());
+                movedKey.put(absentKey, e.getValue());
+                others.add(movedKey);
+            }
+
+            for (final V value : values)
+            {
+                if (!Objects.equals(value, e.getValue()))
+                {
+                    final Map<Object, Object> changedValue = new HashMap<>(expected);
+                    changedValue.put(e.getKey(), value);
+                    others.add(changedValue);
+                    break;
+                }
+            }
+        }
+
+        // A TreeMap throws ClassCastException when looking up a key of another type
+        final Map<Object, Object> stringKeys = new TreeMap<>();
+        expected.forEach((key, value) -> stringKeys.put(String.valueOf(key), value));
+        others.add(stringKeys);
+
+        return others;
+    }
+
     static <K, V> void checkMapInvariants(
         final Map<K, V> actual, final Map<K, V> expected, final List<K> keys, final List<V> values)
     {
@@ -547,6 +622,12 @@ class MapOracleTest
         assertTrue(expected.keySet().equals(actual.keySet()), "expected.keySet().equals(actual.keySet())");
         assertEquals(expected.keySet().hashCode(), actual.keySet().hashCode(), "keySet().hashCode()");
         assertEquals(expected.entrySet().hashCode(), actual.entrySet().hashCode(), "entrySet().hashCode()");
+
+        for (final Map<Object, Object> other : nearMisses(expected, keys, values))
+        {
+            assertEquals(expected.equals(other), actual.equals(other), "actual.equals(" + other + ")");
+            assertEquals(other.equals(expected), other.equals(actual), other + ".equals(actual)");
+        }
 
         for (final K key : keys)
         {

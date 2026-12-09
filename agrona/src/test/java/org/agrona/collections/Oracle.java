@@ -15,6 +15,7 @@
  */
 package org.agrona.collections;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -186,5 +187,24 @@ final class Oracle
     static boolean select(final Object o, final int seed, final int modulus)
     {
         return Math.floorMod(Objects.hashCode(o) * 31 + seed, modulus) == 0;
+    }
+
+    // Calls compact() on an Agrona collection; it has no common interface so is found reflectively.
+    static Object compact(final Object collection)
+    {
+        try
+        {
+            collection.getClass().getMethod("compact").invoke(collection);
+            return null;
+        }
+        catch (final InvocationTargetException ex)
+        {
+            throw ex.getCause() instanceof RuntimeException ? (RuntimeException)ex.getCause() :
+                new IllegalStateException(ex.getCause());
+        }
+        catch (final ReflectiveOperationException ex)
+        {
+            throw new AssertionError(collection.getClass() + " has no compact()", ex);
+        }
     }
 }

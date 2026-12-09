@@ -571,14 +571,29 @@ class CacheOracleTest
     // ------------------------------------------------ BiInt2ObjectMap -------------------------------------------
 
     @Property(tries = 1000)
-    @SuppressWarnings("MethodLength")
     void biInt2ObjectMap(
         @ForAll @IntRange(min = 0, max = 20) final int initialCapacity,
         @ForAll @IntRange(min = 0, max = 3) final int loadFactorIndex,
         @ForAll("opSeeds") final List<OpSeed> seeds)
     {
-        final BiInt2ObjectMap<String> sut = new BiInt2ObjectMap<>(
-            initialCapacity, MapOracleTest.LOAD_FACTORS[loadFactorIndex]);
+        checkBiInt2ObjectMap(
+            new BiInt2ObjectMap<>(initialCapacity, MapOracleTest.LOAD_FACTORS[loadFactorIndex]), false, seeds);
+    }
+
+    @Property(tries = 1000)
+    void biInt2NullableObjectMap(
+        @ForAll @IntRange(min = 0, max = 20) final int initialCapacity,
+        @ForAll @IntRange(min = 0, max = 3) final int loadFactorIndex,
+        @ForAll("opSeeds") final List<OpSeed> seeds)
+    {
+        checkBiInt2ObjectMap(
+            new BiInt2NullableObjectMap<>(initialCapacity, MapOracleTest.LOAD_FACTORS[loadFactorIndex]), true, seeds);
+    }
+
+    @SuppressWarnings("MethodLength")
+    static void checkBiInt2ObjectMap(
+        final BiInt2ObjectMap<String> sut, final boolean nullable, final List<OpSeed> seeds)
+    {
         final List<Integer> parts = List.of(0, 1, 2, -1, 8, 64, Integer.MIN_VALUE, Integer.MAX_VALUE);
         final List<String> values = withNull(STRING_VALUES);
 
@@ -599,7 +614,7 @@ class CacheOracleTest
                 case 2:
                     ops.add(op("put(" + k + ", " + v + ")", map -> map.put(a, b, v), map ->
                     {
-                        requireNonNull(v);
+                        requireNonNullUnless(v, nullable);
                         return map.put(k, v);
                     }));
                     break;
@@ -619,14 +634,14 @@ class CacheOracleTest
                         map -> map.putIfAbsent(a, b, v),
                         map ->
                         {
-                            requireNonNull(v);
+                            requireNonNullUnless(v, nullable);
                             return map.putIfAbsent(k, v);
                         }));
                     break;
                 case 8:
                     ops.add(op("replace(" + k + ", " + v + ")", map -> map.replace(a, b, v), map ->
                     {
-                        requireNonNull(v);
+                        requireNonNullUnless(v, nullable);
                         return map.replace(k, v);
                     }));
                     break;
@@ -636,7 +651,7 @@ class CacheOracleTest
                         map -> map.replace(a, b, v, v2),
                         map ->
                         {
-                            requireNonNull(v2);
+                            requireNonNullUnless(v2, nullable);
                             return map.replace(k, v, v2);
                         }));
                     break;
@@ -724,7 +739,18 @@ class CacheOracleTest
                         expected.containsKey(List.of(a, b)), actual.containsKey(a, b), "containsKey");
                 }
             }
-            assertTrue(Objects.nonNull(actual.toString()));
+            final StringBuilder sb = new StringBuilder("{");
+            actual.forEach((x, y, value) -> sb.append(sb.length() > 1 ? ", " : "")
+                .append(x).append('_').append(y).append('=').append(value));
+            assertEquals(sb.append('}').toString(), actual.toString(), "toString");
         });
+    }
+
+    static void requireNonNullUnless(final Object value, final boolean nullable)
+    {
+        if (!nullable)
+        {
+            Objects.requireNonNull(value);
+        }
     }
 }
