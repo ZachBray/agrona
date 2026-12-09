@@ -370,6 +370,9 @@ project(':agrona') {
         testImplementation libs.hamcrest
         testImplementation libs.mockito
         testImplementation libs.guava.testlib
+        testImplementation(libs.jqwik) {
+            exclude group: "org.junit.platform" // Use the JUnit BOM version of the platform
+        }
         testImplementation libs.junit4 // Compatibility with JUnit 4
         testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
         testRuntimeOnly 'org.junit.vintage:junit-vintage-engine'
